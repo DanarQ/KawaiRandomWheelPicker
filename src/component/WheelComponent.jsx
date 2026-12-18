@@ -13,6 +13,7 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
   const [mustSpin, setMustSpin] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [result, setResult] = useState(null);
+  const [winnerIndex, setWinnerIndex] = useState(null);
   const [burstId, setBurstId] = useState(0);
   const [history, setHistory] = useState([]);
   const [noRepeat, setNoRepeat] = useState(false);
@@ -58,10 +59,11 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
     });
 
     // Capture the winner at spin start, independently of the animation callback.
-    pendingSpin.current = { winner, used: selection.used };
+    pendingSpin.current = { index: selection.index, winner, used: selection.used };
     onSpinningChange(true);
     setMustSpin(true);
     setResult(null);
+    setWinnerIndex(null);
     wheelRef.current.spinTo(finalRotation, durationMs);
   }, [data, disabled, noRepeat, onSpinningChange, playClick, prepareAudio, used]);
 
@@ -84,6 +86,7 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
     setMustSpin(false);
     onSpinningChange(false);
     setResult(completed.winner);
+    setWinnerIndex(completed.index);
     setBurstId((value) => value + 1);
     setHistory((previous) => [completed.winner, ...previous].slice(0, 20));
     // Existing saved duplicates also count as the same name in no-repeat mode.
@@ -109,6 +112,13 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
 
   const wheelFontSize = numberedLabels ? (segments <= 12 ? 22 : segments <= 30 ? 18 : 13) : fontSize;
   const catMood = mustSpin ? "shocked" : dragging ? "excited" : result ? "blissful" : "happy";
+  const catStateClass = mustSpin
+    ? "is-spinning"
+    : dragging
+      ? "is-dragging"
+      : result
+        ? "is-celebrating"
+        : "is-idle";
 
   return (
     <div className="wheel-section">
@@ -121,6 +131,7 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
             fontSize={wheelFontSize}
             textDistance={numberedLabels ? 82 : 66}
             numberedLabels={numberedLabels}
+            winnerIndex={winnerIndex}
             spinning={mustSpin}
             disabled={disabled}
             onGestureStart={prepareAudio}
@@ -129,7 +140,7 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
             onSegmentTick={handleSegmentTick}
             onSpinComplete={handleStopSpinning}
           >
-            <div className={`wheel-center ${result && !mustSpin ? "is-celebrating" : ""}`}>
+            <div className={`wheel-center ${catStateClass}`}>
               <Cat
                 size={130}
                 mood={catMood}
@@ -157,12 +168,13 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
       </button>
 
       {result && (
-        <div className="result-card" role="status" aria-live="polite">
+        <div key={burstId} className="result-card" role="status" aria-live="polite">
           <Cat size={72} mood="blissful" color="#ffc8dd" />
           <div className="result-text">
             <span className="result-label">The wheel chose...</span>
             <span className="result-value">{result}</span>
           </div>
+          <span className="result-sparkles" aria-hidden="true">✦</span>
         </div>
       )}
       <div className="wheel-settings">

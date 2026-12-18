@@ -20,6 +20,7 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     fontSize,
     textDistance,
     numberedLabels,
+    winnerIndex,
     spinning,
     disabled,
     onGestureStart,
@@ -37,6 +38,8 @@ const WheelCanvas = forwardRef(function WheelCanvas(
   const rotationRef = useRef(0);
   const dragRef = useRef(null);
   const rafRef = useRef(null);
+  const glowRafRef = useRef(null);
+  const glowIntensityRef = useRef(0);
   const lastSegmentRef = useRef(segmentIndexAtAngle(0, items.length));
   const lastTickTimeRef = useRef(0);
   const pointerTimeoutRef = useRef(null);
@@ -133,6 +136,22 @@ const WheelCanvas = forwardRef(function WheelCanvas(
       ctx.lineWidth = 2;
       ctx.stroke();
 
+      // Winner slice soft highlight glow
+      if (i === winnerIndex && !spinning && !dragging && glowIntensityRef.current > 0) {
+        const glow = glowIntensityRef.current;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.28 * glow).toFixed(3)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 232, 163, ${(0.85 * glow).toFixed(3)})`;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Slice label
       const midAngle = startAngle + sliceAngle / 2;
       const scaledFont = Math.max(9, Math.round((fontSize * cssSize) / 445));
@@ -200,7 +219,44 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     ctx.stroke();
 
     ctx.restore();
-  }, [items, fontSize, textDistance, numberedLabels, spinning, dragging]);
+  }, [items, fontSize, textDistance, numberedLabels, winnerIndex, spinning, dragging]);
+
+  useEffect(() => {
+    if (glowRafRef.current !== null) {
+      cancelAnimationFrame(glowRafRef.current);
+      glowRafRef.current = null;
+    }
+    if (winnerIndex === null || winnerIndex === undefined || spinning || dragging) {
+      glowIntensityRef.current = 0;
+      return;
+    }
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      glowIntensityRef.current = 0.65;
+      draw();
+      return;
+    }
+    const start = performance.now();
+    const duration = 2600;
+    const step = (now) => {
+      const elapsed = now - start;
+      if (elapsed >= duration) {
+        glowIntensityRef.current = 0.55;
+        glowRafRef.current = null;
+        draw();
+        return;
+      }
+      glowIntensityRef.current = 0.45 + 0.55 * Math.sin((elapsed / 260) * Math.PI);
+      draw();
+      glowRafRef.current = requestAnimationFrame(step);
+    };
+    glowRafRef.current = requestAnimationFrame(step);
+    return () => {
+      if (glowRafRef.current !== null) {
+        cancelAnimationFrame(glowRafRef.current);
+        glowRafRef.current = null;
+      }
+    };
+  }, [winnerIndex, spinning, dragging, draw]);
 
   useEffect(() => {
     lastSegmentRef.current = segmentIndexAtAngle(rotationRef.current, items.length);
@@ -226,6 +282,7 @@ const WheelCanvas = forwardRef(function WheelCanvas(
 
   useEffect(() => () => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    if (glowRafRef.current !== null) cancelAnimationFrame(glowRafRef.current);
     if (pointerTimeoutRef.current) window.clearTimeout(pointerTimeoutRef.current);
   }, []);
 
