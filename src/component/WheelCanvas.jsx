@@ -23,6 +23,7 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     spinning,
     disabled,
     onGestureStart,
+    onDragChange,
     onFlickSpin,
     onSegmentTick,
     onSpinComplete,
@@ -41,10 +42,10 @@ const WheelCanvas = forwardRef(function WheelCanvas(
   const pointerTimeoutRef = useRef(null);
   const [dragging, setDragging] = useState(false);
 
-  const callbacksRef = useRef({ onGestureStart, onFlickSpin, onSegmentTick, onSpinComplete });
+  const callbacksRef = useRef({ onGestureStart, onDragChange, onFlickSpin, onSegmentTick, onSpinComplete });
   useEffect(() => {
-    callbacksRef.current = { onGestureStart, onFlickSpin, onSegmentTick, onSpinComplete };
-  }, [onGestureStart, onFlickSpin, onSegmentTick, onSpinComplete]);
+    callbacksRef.current = { onGestureStart, onDragChange, onFlickSpin, onSegmentTick, onSpinComplete };
+  }, [onGestureStart, onDragChange, onFlickSpin, onSegmentTick, onSpinComplete]);
 
   const triggerPointerKick = useCallback((direction) => {
     const el = pointerRef.current;
@@ -166,18 +167,30 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     ctx.lineWidth = outerBorderWidth;
     ctx.stroke();
 
-    // Decorative rim pegs at slice boundaries
-    for (let i = 0; i < items.length; i++) {
-      const pegAngle = rotation - Math.PI / 2 + i * sliceAngle;
+    // Carnival pastel rim lights (twinkle softly while spinning or dragging)
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const activeLights = (spinning || dragging) && !reducedMotion;
+    const bulbCount = Math.max(12, Math.min(24, items.length * 3));
+    const bulbPalette = ["#fff3b0", "#ffd6ff", "#caffbf", "#ffffff"];
+    const phase = activeLights ? Math.floor(performance.now() / 130) : 0;
+    for (let i = 0; i < bulbCount; i++) {
+      const pegAngle = rotation - Math.PI / 2 + (i * TWO_PI) / bulbCount;
       const px = cx + Math.cos(pegAngle) * radius;
       const py = cy + Math.sin(pegAngle) * radius;
+      const lit = activeLights && (i + phase) % 2 === 0;
+      ctx.save();
+      if (lit) {
+        ctx.shadowColor = bulbPalette[i % bulbPalette.length];
+        ctx.shadowBlur = 7;
+      }
       ctx.beginPath();
-      ctx.arc(px, py, 2.5, 0, TWO_PI);
-      ctx.fillStyle = "#fff8fb";
+      ctx.arc(px, py, lit ? 3.2 : 2.3, 0, TWO_PI);
+      ctx.fillStyle = lit ? bulbPalette[i % bulbPalette.length] : "#fff8fb";
       ctx.fill();
+      ctx.restore();
     }
 
-    // Inner hub ring around the center Cat
+    // Inner hub ring around the center mascot
     ctx.beginPath();
     ctx.arc(cx, cy, innerRadius, 0, TWO_PI);
     ctx.fillStyle = "#fff8fb";
@@ -187,7 +200,7 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     ctx.stroke();
 
     ctx.restore();
-  }, [items, fontSize, textDistance, numberedLabels]);
+  }, [items, fontSize, textDistance, numberedLabels, spinning, dragging]);
 
   useEffect(() => {
     lastSegmentRef.current = segmentIndexAtAngle(rotationRef.current, items.length);
@@ -266,6 +279,7 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     }
 
     callbacksRef.current.onGestureStart?.();
+    callbacksRef.current.onDragChange?.(true);
     dragRef.current = {
       pointerId: event.pointerId,
       cx,
@@ -308,6 +322,7 @@ const WheelCanvas = forwardRef(function WheelCanvas(
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     setDragging(false);
+    callbacksRef.current.onDragChange?.(false);
 
     try {
       if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {

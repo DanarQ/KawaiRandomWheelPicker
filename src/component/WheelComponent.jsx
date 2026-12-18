@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ghost, Cat } from "react-kawaii";
 import WheelCanvas from "./WheelCanvas";
+import PastelConfetti from "./PastelConfetti";
 import useSfx from "../hooks/useSfx";
 import { sfxPlayer } from "../sfxPlayback";
 import clickSfx from "../assets/sfx/click.mp3";
@@ -10,7 +11,9 @@ import { computeSpinPlan, computeSpinTarget, optionKey, pickOption } from "../wh
 
 function WheelComponent({ data, onSpinningChange, disabled }) {
   const [mustSpin, setMustSpin] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [result, setResult] = useState(null);
+  const [burstId, setBurstId] = useState(0);
   const [history, setHistory] = useState([]);
   const [noRepeat, setNoRepeat] = useState(false);
   const [used, setUsed] = useState([]);
@@ -81,6 +84,7 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
     setMustSpin(false);
     onSpinningChange(false);
     setResult(completed.winner);
+    setBurstId((value) => value + 1);
     setHistory((previous) => [completed.winner, ...previous].slice(0, 20));
     // Existing saved duplicates also count as the same name in no-repeat mode.
     setUsed(data.map((_, index) => index).filter((index) =>
@@ -104,9 +108,11 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
   })), [data, numberedLabels]);
 
   const wheelFontSize = numberedLabels ? (segments <= 12 ? 22 : segments <= 30 ? 18 : 13) : fontSize;
+  const catMood = mustSpin ? "shocked" : dragging ? "excited" : result ? "blissful" : "happy";
 
   return (
     <div className="wheel-section">
+      <PastelConfetti burstId={burstId} />
       <div className="wheel-wrapper">
         {data.length >= 2 ? (
           <WheelCanvas
@@ -118,14 +124,15 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
             spinning={mustSpin}
             disabled={disabled}
             onGestureStart={prepareAudio}
+            onDragChange={setDragging}
             onFlickSpin={handleFlickSpin}
             onSegmentTick={handleSegmentTick}
             onSpinComplete={handleStopSpinning}
           >
-            <div className="wheel-center">
+            <div className={`wheel-center ${result && !mustSpin ? "is-celebrating" : ""}`}>
               <Cat
                 size={130}
-                mood={mustSpin ? "shocked" : result ? "blissful" : "happy"}
+                mood={catMood}
                 color="#ffc8dd"
               />
             </div>
@@ -151,7 +158,7 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
 
       {result && (
         <div className="result-card" role="status" aria-live="polite">
-          <Ghost size={72} mood="blissful" color="#ffc8dd" />
+          <Cat size={72} mood="blissful" color="#ffc8dd" />
           <div className="result-text">
             <span className="result-label">The wheel chose...</span>
             <span className="result-value">{result}</span>
