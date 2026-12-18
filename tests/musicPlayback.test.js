@@ -98,3 +98,27 @@ test("autoplay rejection also retries on a trusted pointerup drag gesture", asyn
   assert.equal(audio.paused, false);
   controller.destroy();
 });
+
+test("failed first mobile touch gesture keeps retry armed for the next tap", async () => {
+  const audio = new Audio(); const events = new Events();
+  const controller = startMusicPlayback(audio, events, { enabled: true, volume: 0.5 }, () => {});
+  assert.equal(audio.calls, 1);
+  await Promise.resolve();
+
+  // First touchstart is rejected (e.g. iOS Safari scroll); pointerdown in same burst is deduped.
+  events.emit("touchstart");
+  events.emit("pointerdown");
+  assert.equal(audio.calls, 2);
+  await Promise.resolve();
+
+  // Next valid tap succeeds and disarms listeners.
+  audio.blocked = false;
+  events.emit("touchend");
+  assert.equal(audio.calls, 3);
+  assert.equal(audio.paused, false);
+  await Promise.resolve();
+
+  events.emit("click");
+  assert.equal(audio.calls, 3);
+  controller.destroy();
+});

@@ -12,25 +12,52 @@ export function loadMusicPreferences(storage) {
   }
 }
 
+const RETRY_EVENTS = ["pointerdown", "touchstart", "touchend", "pointerup", "click", "keydown"];
+
 export function startMusicPlayback(audio, events, initial, onPreferences) {
   let preferences = { ...initial };
   let disposed = false;
+  let retryPending = false;
 
   const removeRetry = () => {
-    events.removeEventListener("click", retry);
-    events.removeEventListener("pointerup", retry);
-    events.removeEventListener("keydown", retry);
+    for (const type of RETRY_EVENTS) {
+      events.removeEventListener(type, retry, true);
+    }
   };
-  const play = () => {
+  const play = (fromRetry = false) => {
     if (disposed || !preferences.enabled) return;
+    if (fromRetry) retryPending = true;
     // A blocked or unsupported player stays paused, without changing preference.
-    try { audio.play()?.catch(() => {}); } catch { /* Playback is best effort. */ }
+    try {
+      const attempt = audio.play();
+      if (attempt && typeof attempt.then === "function") {
+        attempt.then(
+          () => {
+            if (fromRetry) retryPending = false;
+            if (!disposed && preferences.enabled) removeRetry();
+          },
+          () => {
+            if (fromRetry) retryPending = false;
+          },
+        );
+      } else if (fromRetry) {
+        retryPending = false;
+      }
+    } catch {
+      if (fromRetry) retryPending = false;
+      /* Playback is best effort. */
+    }
   };
   const retry = (event) => {
+    if (disposed || !preferences.enabled) return;
     if (!event.isTrusted || event.target?.closest?.("[data-music-toggle]")) return;
     if (event.type === "keydown" && ["Tab", "Escape", "Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
-    removeRetry();
-    play();
+    if (!audio.paused) {
+      removeRetry();
+      return;
+    }
+    if (retryPending) return;
+    play(true);
   };
   const handlePlaying = () => {
     if (disposed || !preferences.enabled) audio.pause();
@@ -44,10 +71,10 @@ export function startMusicPlayback(audio, events, initial, onPreferences) {
   applyVolume();
   audio.addEventListener("playing", handlePlaying);
   if (preferences.enabled) {
-    events.addEventListener("click", retry);
-    events.addEventListener("pointerup", retry);
-    events.addEventListener("keydown", retry);
-    play();
+    for (const type of RETRY_EVENTS) {
+      events.addEventListener(type, retry, true);
+    }
+    play(false);
   }
 
   return {
