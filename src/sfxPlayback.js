@@ -41,7 +41,7 @@ export function createSfxPlayer({ createContext, fetchAudio }) {
     }
   };
 
-  const play = async (src) => {
+  const play = async (src, { volume = 1 } = {}) => {
     if (!src) return;
     const audioContext = getContext();
     // Direct click effects can also unlock the shared context.
@@ -50,8 +50,19 @@ export function createSfxPlayer({ createContext, fetchAudio }) {
     const [, buffer] = await Promise.all([resumed, load(src, audioContext)]);
     const source = audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(audioContext.destination);
-    source.onended = () => source.disconnect();
+    if (volume !== 1 && typeof audioContext.createGain === "function") {
+      const gain = audioContext.createGain();
+      gain.gain.value = Math.max(0, Math.min(1, volume));
+      source.connect(gain);
+      gain.connect(audioContext.destination);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+    } else {
+      source.connect(audioContext.destination);
+      source.onended = () => source.disconnect();
+    }
     source.start();
   };
 

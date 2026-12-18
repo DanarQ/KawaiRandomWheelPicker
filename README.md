@@ -35,10 +35,12 @@ npm run preview
 
 ## Wheel behavior
 
+- Spin by **clicking and dragging** the wheel with a mouse on desktop, **swiping/dragging** with touch on Android or iOS (in either direction), or tapping **Spin the wheel**.
+- Dragging rotates the wheel in real time with a soft tick as each segment passes the top pointer. Releasing a flick above the speed threshold launches a smooth decelerating spin in that direction; gentle repositioning does not trigger a result.
 - Each entry has an equal chance on every spin. Normal mode allows repeated winners.
 - **No repeats** picks every name once before starting a new cycle. Existing duplicate names count as the same name.
-- The winner is captured when the spin starts. Editing and mode changes are disabled during the animation.
-- Long lists use numbered wheel labels matching the full names in Options.
+- The winner is captured when the spin starts (whether via drag-flick or button). Editing and mode changes are disabled during the animation.
+- Long lists use numbered wheel labels matching the full names in Options. Slice text color automatically adapts for dark custom background colors.
 - Recent results holds the last 20 winners. Clear removes history only; refreshing or changing options resets the result, history, mode, and cycle.
 - New duplicate names are rejected after normalizing capitalization, whitespace, and Unicode presentation. Older saved duplicates display a warning without being removed automatically.
 
@@ -52,9 +54,9 @@ npm run preview
 
 ## Audio, layout, and accessibility
 
-- Sound effects share a Web Audio context. Tapping **Spin the wheel** resumes the context and preloads the click, completion, and meow effects before the delayed winner callback runs. This addresses iPhone Safari's user-interaction requirement for audio.
+- Sound effects share a Web Audio context. Starting a wheel drag or tapping **Spin the wheel** resumes the context and preloads the click, completion, and meow effects before the delayed winner callback runs. This addresses iPhone Safari's user-interaction requirement for audio.
 - Repeated effects reuse decoded audio but create fresh playback sources. A later tap retries interrupted audio or failed sound downloads.
-- Background music tries autoplay, then retries on the first eligible click or key press if blocked. The Play button remains available if playback is still blocked.
+- Background music tries autoplay, then retries on the first eligible click, drag release, or key press if blocked. The Play button remains available if playback is still blocked.
 - Music pause and volume preferences are stored separately from options. A browser autoplay rejection does not save a Pause preference. Music controls affect background music; wheel effects remain separate.
 - The wheel and Options appear side by side from 960 px, with a single column below that width. Music controls are in the header.
 - Recent results and How it works are collapsible. History starts collapsed and displays its result count.
@@ -76,6 +78,6 @@ The predeploy script builds the app, then `gh-pages` publishes `dist` to the `gh
 
 - React 18 and React DOM
 - Vite with the React plugin
-- [react-custom-roulette](https://www.npmjs.com/package/react-custom-roulette) for the wheel
+- Custom HTML5 Canvas interactive wheel with Pointer Events drag/swipe support
 - [react-kawaii](https://www.npmjs.com/package/react-kawaii) for character illustrations
 - Lucide React for icons

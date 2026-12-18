@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Cat } from "react-kawaii";
 import useSfx from "../hooks/useSfx";
 import clickSfx from "../assets/sfx/click.mp3";
-import { optionKey } from "../wheelLogic";
+import { contrastTextColor, optionKey } from "../wheelLogic";
 
 const PRESET_COLORS = [
   "#ffb3c6",
@@ -40,7 +40,7 @@ function OptionForm({ data, setData, disabled, busyLabel, status }) {
       ...data,
       {
         option: trimmed,
-        style: { backgroundColor: inputColor, textColor: "#5c3d5e" },
+        style: { backgroundColor: inputColor, textColor: contrastTextColor(inputColor) },
       },
     ]);
     if (saved) {
@@ -100,7 +100,7 @@ function OptionForm({ data, setData, disabled, busyLabel, status }) {
             title="Pick background color"
             aria-label="Pick background color"
           />
-          <button className="add-btn" onClick={handleAdd} disabled={!inputText.trim() || Boolean(duplicate)}>
+          <button type="button" className="add-btn" onClick={handleAdd} disabled={!inputText.trim() || Boolean(duplicate)}>
             Add +
           </button>
         </div>
@@ -109,6 +109,7 @@ function OptionForm({ data, setData, disabled, busyLabel, status }) {
         <div className="preset-colors" role="group" aria-label="Option color presets">
           {PRESET_COLORS.map((color) => (
             <button
+              type="button"
               key={color}
               className={`preset-color-btn ${inputColor === color ? "active" : ""}`}
               style={{ "--swatch": color }}
@@ -126,7 +127,7 @@ function OptionForm({ data, setData, disabled, busyLabel, status }) {
       <ul className="option-list">
         {data.map((item, index) => (
           <li
-            key={index}
+            key={`${optionKey(item.option)}-${index}`}
             className="option-item"
             style={{ borderLeftColor: item.style.backgroundColor }}
           >
@@ -136,7 +137,7 @@ function OptionForm({ data, setData, disabled, busyLabel, status }) {
             />
             <span className="option-number">{index + 1}.</span>
             <span className="option-text">{item.option}</span>
-            <button className="remove-btn" disabled={disabled} aria-label={`Remove ${item.option}`} onClick={() => handleRemove(index)}>
+            <button type="button" className="remove-btn" disabled={disabled} aria-label={`Remove ${item.option}`} onClick={() => handleRemove(index)}>
               ✕
             </button>
           </li>

@@ -81,3 +81,24 @@ test("a new tap resumes audio after an interruption", async () => {
   await player.play("finish");
   assert.equal(context.resumes, 2);
 });
+
+test("volume option routes playback through a gain node and cleans up on end", async () => {
+  const { player, tap, context, sources } = setup();
+  const gains = [];
+  context.createGain = () => {
+    const gain = {
+      gain: { value: 1 },
+      connect() { this.connected = true; },
+      disconnect() { this.disconnected = true; },
+    };
+    gains.push(gain);
+    return gain;
+  };
+  await tap(() => player.play("tick", { volume: 0.25 }));
+  assert.equal(gains.length, 1);
+  assert.equal(gains[0].gain.value, 0.25);
+  assert.equal(gains[0].connected, true);
+  sources[0].onended();
+  assert.equal(sources[0].disconnected, true);
+  assert.equal(gains[0].disconnected, true);
+});

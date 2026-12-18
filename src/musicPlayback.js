@@ -18,6 +18,7 @@ export function startMusicPlayback(audio, events, initial, onPreferences) {
 
   const removeRetry = () => {
     events.removeEventListener("click", retry);
+    events.removeEventListener("pointerup", retry);
     events.removeEventListener("keydown", retry);
   };
   const play = () => {
@@ -44,6 +45,7 @@ export function startMusicPlayback(audio, events, initial, onPreferences) {
   audio.addEventListener("playing", handlePlaying);
   if (preferences.enabled) {
     events.addEventListener("click", retry);
+    events.addEventListener("pointerup", retry);
     events.addEventListener("keydown", retry);
     play();
   }

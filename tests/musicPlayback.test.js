@@ -86,3 +86,15 @@ test("bad preferences use defaults, while saved mute and pause survive", () => {
   assert.deepEqual(read('{"enabled":false,"volume":0}'), { enabled: false, volume: 0 });
   assert.deepEqual(read('{"enabled":"yes","volume":12}'), { enabled: true, volume: 0.5 });
 });
+
+test("autoplay rejection also retries on a trusted pointerup drag gesture", async () => {
+  const audio = new Audio(); const events = new Events();
+  const controller = startMusicPlayback(audio, events, { enabled: true, volume: 0.5 }, () => {});
+  assert.equal(audio.calls, 1);
+  await Promise.resolve();
+  audio.blocked = false;
+  events.emit("pointerup");
+  assert.equal(audio.calls, 2);
+  assert.equal(audio.paused, false);
+  controller.destroy();
+});

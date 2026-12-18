@@ -1,45 +1,80 @@
-import { useMemo, useRef, useState } from "react";
-import { Wheel } from "react-custom-roulette";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ghost, Cat } from "react-kawaii";
+import WheelCanvas from "./WheelCanvas";
 import useSfx from "../hooks/useSfx";
 import { sfxPlayer } from "../sfxPlayback";
 import clickSfx from "../assets/sfx/click.mp3";
 import spinEndSfx from "../assets/sfx/spin-end.mp3";
 import Meowsfx from "../assets/sfx/meow.mp3";
-import { optionKey, pickOption } from "../wheelLogic";
-
-const BACKGROUND_COLORS = ["#ffb3c6", "#c7ceea"];
-const TEXT_COLORS = ["#5c3d5e"];
+import { computeSpinPlan, computeSpinTarget, optionKey, pickOption } from "../wheelLogic";
 
 function WheelComponent({ data, onSpinningChange, disabled }) {
   const [mustSpin, setMustSpin] = useState(false);
-  const [prizeNumber, setPrizeNumber] = useState(0);
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
   const [noRepeat, setNoRepeat] = useState(false);
   const [used, setUsed] = useState([]);
   const pendingSpin = useRef(null);
+  const wheelRef = useRef(null);
 
   const playClick = useSfx(clickSfx);
   const playSpinEnd = useSfx(spinEndSfx);
   const playMeow = useSfx(Meowsfx);
 
-  const handleSpinClick = () => {
-    if (disabled || pendingSpin.current || data.length < 2) return;
-    // Unlock audio during the tap and preload both delayed winner effects.
+  useEffect(() => () => {
+    if (pendingSpin.current) {
+      pendingSpin.current = null;
+      onSpinningChange(false);
+    }
+  }, [onSpinningChange]);
+
+  const prepareAudio = useCallback(() => {
+    // Unlock audio during the gesture and preload both delayed winner effects.
     sfxPlayer.prepare([clickSfx, spinEndSfx, Meowsfx]).catch(() => {});
-    playClick();
+  }, []);
+
+  const beginSpin = useCallback(({ direction = 1, velocity = 9, withClickSound = false } = {}) => {
+    if (disabled || pendingSpin.current || data.length < 2 || !wheelRef.current) return;
+    prepareAudio();
+    if (withClickSound) playClick();
+
     const selection = pickOption(data, noRepeat ? used : []);
+    if (!selection) return;
+
     const winner = data[selection.index].option;
+    const currentRotation = wheelRef.current.getRotation();
+    const { extraTurns, durationMs } = computeSpinPlan(velocity);
+    const offsetFraction = 0.22 + Math.random() * 0.56;
+    const { finalRotation } = computeSpinTarget({
+      currentRotation,
+      winnerIndex: selection.index,
+      count: data.length,
+      direction,
+      extraTurns,
+      offsetFraction,
+    });
+
     // Capture the winner at spin start, independently of the animation callback.
     pendingSpin.current = { winner, used: selection.used };
-    setPrizeNumber(selection.index);
     onSpinningChange(true);
     setMustSpin(true);
     setResult(null);
+    wheelRef.current.spinTo(finalRotation, durationMs);
+  }, [data, disabled, noRepeat, onSpinningChange, playClick, prepareAudio, used]);
+
+  const handleSpinClick = () => {
+    beginSpin({ direction: 1, velocity: 9, withClickSound: true });
   };
 
-  const handleStopSpinning = () => {
+  const handleFlickSpin = useCallback(({ direction, velocity }) => {
+    beginSpin({ direction, velocity, withClickSound: false });
+  }, [beginSpin]);
+
+  const handleSegmentTick = useCallback(() => {
+    playClick({ volume: 0.25 });
+  }, [playClick]);
+
+  const handleStopSpinning = useCallback(() => {
     const completed = pendingSpin.current;
     if (!completed) return;
     pendingSpin.current = null;
@@ -53,13 +88,13 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
     ));
     playSpinEnd();
     playMeow();
-  };
+  }, [data, onSpinningChange, playMeow, playSpinEnd]);
 
   const segments = data.length;
   const maxLen = data.reduce((max, item) => Math.max(max, item.option.length), 0);
   // Score combines text length and segment count (more segments = narrower arc)
   const score = maxLen + segments * 0.8;
-  const fontSize = score > 32 ? 8 : score > 24 ? 10 : score > 16 ? 12 : score > 10 ? 13 : 15;
+  const fontSize = score > 32 ? 10 : score > 24 ? 12 : score > 16 ? 14 : score > 10 ? 15 : 17;
   // Truncate earlier when there are many segments
   const TRUNCATE_AT = segments > 12 ? 10 : segments > 8 ? 13 : segments > 5 ? 16 : 20;
   const numberedLabels = segments > 12 || maxLen > TRUNCATE_AT;
@@ -68,36 +103,33 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
     option: numberedLabels ? String(index + 1) : item.option,
   })), [data, numberedLabels]);
 
+  const wheelFontSize = numberedLabels ? (segments <= 12 ? 22 : segments <= 30 ? 18 : 13) : fontSize;
+
   return (
     <div className="wheel-section">
       <div className="wheel-wrapper">
         {data.length >= 2 ? (
-          <>
-            <Wheel
-              mustStartSpinning={mustSpin}
-              prizeNumber={prizeNumber}
-              data={wheelData}
-              backgroundColors={BACKGROUND_COLORS}
-              textColors={TEXT_COLORS}
-              onStopSpinning={handleStopSpinning}
-              outerBorderColor="#f48fb1"
-              outerBorderWidth={6}
-              innerBorderColor="#f8bbd0"
-              innerBorderWidth={3}
-              radiusLineColor="#fce4ec"
-              radiusLineWidth={2}
-              fontSize={numberedLabels ? (segments <= 12 ? 24 : segments <= 30 ? 20 : 14) : fontSize}
-              textDistance={numberedLabels ? 85 : 60}
-              fontFamily="Nunito"
-            />
+          <WheelCanvas
+            ref={wheelRef}
+            items={wheelData}
+            fontSize={wheelFontSize}
+            textDistance={numberedLabels ? 82 : 66}
+            numberedLabels={numberedLabels}
+            spinning={mustSpin}
+            disabled={disabled}
+            onGestureStart={prepareAudio}
+            onFlickSpin={handleFlickSpin}
+            onSegmentTick={handleSegmentTick}
+            onSpinComplete={handleStopSpinning}
+          >
             <div className="wheel-center">
               <Cat
-                size={150}
+                size={130}
                 mood={mustSpin ? "shocked" : result ? "blissful" : "happy"}
                 color="#ffc8dd"
               />
             </div>
-          </>
+          </WheelCanvas>
         ) : (
           <div className="wheel-placeholder">
             <Ghost size={120} mood="sad" color="#c7ceea" />
@@ -105,7 +137,11 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
           </div>
         )}
       </div>
+      {data.length >= 2 && (
+        <p className="wheel-hint">Drag or swipe the wheel to spin, or tap the button below</p>
+      )}
       <button
+        type="button"
         className="spin-btn"
         onClick={handleSpinClick}
         disabled={disabled || mustSpin || data.length < 2}
@@ -136,13 +172,13 @@ function WheelComponent({ data, onSpinningChange, disabled }) {
         <summary>Recent results <span className="count-badge">{history.length}</span></summary>
         {history.length > 0 ? <>
           <div className="history-header"><span>Newest first</span><button type="button" disabled={mustSpin || disabled} onClick={() => setHistory([])}>Clear</button></div>
-          <ol>{history.map((winner, index) => <li key={index}>{winner}</li>)}</ol>
+          <ol>{history.map((winner, index) => <li key={`${winner}-${index}`}>{winner}</li>)}</ol>
         </> : <p className="wheel-note">Your results will appear here after a spin.</p>}
       </details>
       {numberedLabels && <p className="wheel-note numbered-note">Numbers on the wheel match the names in Options.</p>}
       <details className="wheel-help">
         <summary>How it works</summary>
-        <p>Each entry has an equal chance on every spin. Repeated winners are possible.</p>
+        <p>Drag or swipe the wheel in either direction, or tap Spin the wheel. Each entry has an equal chance on every spin. Repeated winners are possible.</p>
         <p>Turn on No repeats to pick every name once before a new cycle starts.</p>
         <p>Options save in this browser. Refreshing or editing options (including updates from another tab) resets the result, mode, cycle, and recent results. The last 20 results are kept until then.</p>
       </details>

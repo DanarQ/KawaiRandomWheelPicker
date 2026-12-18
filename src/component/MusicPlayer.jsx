@@ -59,10 +59,12 @@ function MusicPlayer() {
         <span className="music-label">♪ bobadate</span>
 
         <button
+          type="button"
           className="music-btn"
           data-music-toggle
           onClick={() => playbackRef.current?.toggle()}
           title={playing ? "Pause" : "Play"}
+          aria-label={playing ? "Pause background music" : "Play background music"}
         >
           {playing ? (
             <Pause size={16} strokeWidth={2.5} />
@@ -73,10 +75,12 @@ function MusicPlayer() {
 
         <div className="music-volume-wrapper" ref={volumeRef}>
           <button
+            type="button"
             ref={volumeButtonRef}
             className="music-btn"
             aria-expanded={showSlider}
             aria-controls="volume-popup"
+            aria-label="Music volume"
             onClick={() => setShowSlider((s) => !s)}
             title="Volume"
           >
