@@ -1,6 +1,6 @@
 ﻿# Kawaii Random Wheel Picker
 
-A pastel random picker built with React 18 and Vite. Add your own options, spin the wheel, and hear the celebration when a winner is revealed.
+A pastel random picker built with React 18, Vite, and an interactive HTML5 Canvas wheel. Add your own options, drag/swipe or tap to spin, and celebrate each winner with pastel confetti, rim lights, and sound effects.
 
 [Open the live app](https://danarq.id/KawaiRandomWheelPicker/)
 
@@ -37,6 +37,7 @@ npm run preview
 
 - Spin by **clicking and dragging** the wheel with a mouse on desktop, **swiping/dragging** with touch on Android or iOS (in either direction), or tapping **Spin the wheel**.
 - Dragging rotates the wheel in real time with a soft tick as each segment passes the top pointer. Releasing a flick above the speed threshold launches a smooth decelerating spin in that direction; gentle repositioning does not trigger a result.
+- **Kawaii polish & animations**: carnival pastel rim lights twinkle softly while dragging or spinning, the center Cat reacts live (`happy` → `excited` while dragging → `shocked` while spinning → `blissful` squish on win), the winning slice glows softly, and pastel confetti sparkles burst on reveal. Decorative animations automatically turn off under `prefers-reduced-motion: reduce`.
 - Each entry has an equal chance on every spin. Normal mode allows repeated winners.
 - **No repeats** picks every name once before starting a new cycle. Existing duplicate names count as the same name.
 - The winner is captured when the spin starts (whether via drag-flick or button). Editing and mode changes are disabled during the animation.
@@ -56,7 +57,7 @@ npm run preview
 
 - Sound effects share a Web Audio context. Starting a wheel drag or tapping **Spin the wheel** resumes the context and preloads the click, completion, and meow effects before the delayed winner callback runs. This addresses iPhone Safari's user-interaction requirement for audio.
 - Repeated effects reuse decoded audio but create fresh playback sources. A later tap retries interrupted audio or failed sound downloads.
-- Background music tries autoplay, then retries on the first eligible click, drag release, or key press if blocked. The Play button remains available if playback is still blocked.
+- Background music tries autoplay on load, then arms capture-phase listeners (`pointerdown`, `touchstart`, `touchend`, `pointerup`, `click`, `keydown`) so it auto-triggers on the first valid interaction across PC, Android, and iOS. If an early touch gesture is rejected by the browser, listeners remain armed until playback succeeds or the user pauses manually.
 - Music pause and volume preferences are stored separately from options. A browser autoplay rejection does not save a Pause preference. Music controls affect background music; wheel effects remain separate.
 - The wheel and Options appear side by side from 960 px, with a single column below that width. Music controls are in the header.
 - Recent results and How it works are collapsible. History starts collapsed and displays its result count.
